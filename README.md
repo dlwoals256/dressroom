@@ -4,6 +4,11 @@ Virtual dressroom service on Google Gemini API.
 
 ## Overview
 
+| Person | Product | Result |
+| --- | --- | --- |
+| ![That's me :3](/docs/assets/person.jpg) | ![Product](/docs/assets/jacket.png) | ![Result](/docs/assets/result.png) |
+
+
 Online fashion E-commerce could not have tried-on their products. Customer wants to know this cloth fits to them.
 Here, the Dressroom, virtual try-on solution for online fashion E-commerce.
 
