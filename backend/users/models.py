@@ -89,6 +89,14 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=150, blank=True)
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    GENERATION_LIMIT = 3
+    generation_count = models.PositiveIntegerField(default=0)
+    generation_in_progress = models.BooleanField(default=False)
+
+    @property
+    def generations_remaining(self):
+        return max(0, self.GENERATION_LIMIT - self.generation_count)
+
     onboarding_completed = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)

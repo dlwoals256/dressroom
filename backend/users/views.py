@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.conf import settings
 import sys
 import traceback
@@ -51,77 +52,50 @@ class GenerateRequestView(APIView):
         person_image = serializer.validated_data['person_image']
         product_image = serializer.validated_data['product_image']
 
-        try:
-            shop_profile = ShopProfile.objects.filter(
-                shop_id=shop_id,
-                memberships__user=request.user,
-                memberships__is_active=True,
-                is_active=True,
-            ).select_related('owner').first()
-
+        # Commit the reservation before the network call, without holding locks during inference.
+        with transaction.atomic():
+            shop_profile = ShopProfile.objects.select_for_update().filter(
+                shop_id=shop_id, memberships__user=request.user,
+                memberships__is_active=True, is_active=True,
+            ).first()
             if not shop_profile:
-                raise ShopProfile.DoesNotExist()
-
+                return Response({'error': 'Shop not found.'}, status=404)
+            if not shop_profile.has_quota:
+                return Response({'error': 'Usage limit exceeded.'}, status=400)
+            account = CustomUser.objects.select_for_update().get(pk=request.user.pk)
+            if not account.generations_remaining or account.generation_in_progress:
+                return Response({
+                    'code': 'generation_limit' if not account.generations_remaining else 'generation_busy',
+                    'generations_remaining': account.generations_remaining,
+                }, status=409)
+            account.generation_in_progress = True
+            account.save(update_fields=['generation_in_progress'])
             log = log_generation_request(
-                user=request.user,
-                shop=shop_profile,
-                customer_id=customer_id,
-                status=GenerationStatus.PENDING,
+                user=request.user, shop=shop_profile, customer_id=customer_id,
+                status=GenerationStatus.STARTED,
             )
-
-        except ShopProfile.DoesNotExist:
-            return Response({
-                'error': f'ShopProfile for shop [ {shop_id} ] not found. This shouldn\'t be happen, please contact support.'
-            }, status=status.HTTP_404_NOT_FOUND)
-
-        if not shop_profile.has_quota:
-            log.mark_failure(error_message='Usage limit exceeded')
-            return Response(
-                {'error': 'Usage limit exceeded.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        shop_profile.decrement_quota(actor=request.user)
-        log_service(
-            shop=shop_profile,
-            remaining=shop_profile.count,
-            note='quota decremented after request'
-        )
+            shop_profile.decrement_quota(actor=request.user)
+            log_service(shop=shop_profile, remaining=shop_profile.count,
+                        note='quota decremented after request')
 
         try:
-            log.mark_started()
             started_at = time.monotonic()
             result, tokens = GeminiAPIService.generate(
                 product_image=product_image,
                 person_image=person_image
             )
-            latency_ms = int((time.monotonic() - started_at) * 1000)
-
-            log.mark_success(latency_ms=latency_ms, tokens=tokens)
-
-            result.seek(0)
-
-            response = FileResponse(
-                result,
-                content_type='image/png',
-                status=status.HTTP_200_OK
-            )
-            response['Content-Disposition'] = 'attachment; filename="generated_image.png"'
-            return response
-
         except GeminiAPIResponseError as e:
             exc_type, exc_obj, exc_tb = sys.exc_info()
             fname = traceback.extract_tb(exc_tb)[-1].name
 
             GenerationErrorLog.objects.create(
                 err_from=f'{e.__class__.__name__}:{fname}',
-                gemini_message=e.text,
+                gemini_message=e.text[:500],
                 level=ErrorLevel.ERROR,
                 request=log,
             )
 
-            log.mark_failure(error_message=e.text)
-            shop_profile.increment_quota(actor=request.user)
+            self._refund(log, request.user, e.text)
 
             return Response(
                 {'error': 'AI generation service returned an error.'},
@@ -139,14 +113,41 @@ class GenerateRequestView(APIView):
                 message=str(e),
             )
 
-            log.mark_failure(error_message=str(e))
-            shop_profile.increment_quota(actor=request.user)
+            self._refund(log, request.user, str(e))
 
             return Response(
                 {'error': 'Image generation failed. Please try again later.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-    
+
+        latency_ms = int((time.monotonic() - started_at) * 1000)
+
+        with transaction.atomic():
+            log.mark_success(latency_ms=latency_ms, tokens=tokens)
+            account.generation_count += 1
+            account.generation_in_progress = False
+            account.save(update_fields=['generation_count', 'generation_in_progress'])
+
+        result.seek(0)
+
+        response = FileResponse(
+            result,
+            content_type='image/png',
+            status=status.HTTP_200_OK
+        )
+        response['Content-Disposition'] = 'attachment; filename="generated_image.png"'
+        response["Cache-Control"] = "no-store"
+        return response
+
+    @staticmethod
+    @transaction.atomic
+    def _refund(log, user, message):
+        shop = ShopProfile.objects.select_for_update().get(pk=log.shop_id)
+        log.mark_failure(error_message=message)
+        shop.increment_quota(actor=user)
+        CustomUser.objects.filter(pk=user.pk).update(generation_in_progress=False)
+
+
 class UserRegisterView(generics.CreateAPIView):
     queryset = CustomUser.objects.all()
     serializer_class = UserRegisterationSerializer

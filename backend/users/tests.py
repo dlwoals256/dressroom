@@ -45,3 +45,53 @@ class LocalServiceTests(APITestCase):
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.post('/api/generate/', {}).status_code, 503)
         generate.assert_not_called()
+
+    @override_settings(AI_ENABLED=True)
+    @patch('users.views.GeminiAPIService.generate')
+    def test_three_images_across_shops_and_retry_after_failure(self, generate):
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from users.models import ShopProfile
+
+        self.client.force_authenticate(self.user)
+        shops = [
+            ShopProfile.objects.create(owner=self.user, shop_id=name, shop_name=name,
+                                       business_registration_number=str(1000000000 + index))
+            for index, name in enumerate(['first', 'second'])
+        ]
+        image = BytesIO()
+        Image.new('RGB', (4, 4)).save(image, 'PNG')
+
+        def submit(shop):
+            return self.client.post('/api/generate/', {
+                'shop_id': shop.shop_id, 'customer_id': shop.shop_id,
+                'product_image': SimpleUploadedFile('item.png', image.getvalue()),
+                'person_image': SimpleUploadedFile('person.png', image.getvalue()),
+            }, format='multipart')
+
+        generate.side_effect = RuntimeError('provider unavailable')
+        self.assertEqual(submit(shops[0]).status_code, 500)
+        shops[0].refresh_from_db()
+        self.assertEqual(shops[0].count, shops[0].monthly_quota)
+
+        def in_progress(**kwargs):
+            blocked.append(submit(shops[1]).status_code)
+            return BytesIO(image.getvalue()), 10
+
+        blocked = []
+        generate.side_effect = in_progress
+        self.assertEqual(submit(shops[0]).status_code, 200)
+        self.assertEqual(blocked, [409])
+        generate.side_effect = None
+        generate.return_value = (BytesIO(image.getvalue()), 10)
+        self.assertEqual(submit(shops[0]).status_code, 200)
+        shops[0].delete()
+        self.assertEqual(submit(shops[1]).status_code, 200)
+        self.user.refresh_from_db()
+        detail = self.client.get('/api/shops/second/')
+        self.assertEqual(detail.data['generations_remaining'], 0)
+        self.assertEqual(submit(shops[1]).status_code, 409)
+        self.assertEqual(generate.call_count, 4)
+        shops[1].refresh_from_db()
+        self.assertEqual(shops[1].count, shops[1].monthly_quota - 1)

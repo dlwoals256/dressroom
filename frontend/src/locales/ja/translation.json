@@ -200,6 +200,10 @@
       "monthUsage": "今月の利用 {{used}}/{{quota}}"
     },
     "generate": {
+      "limit": "画像生成は1アカウントにつき最大3回までです。",
+      "remaining": "残りの生成回数：{{count}}回",
+      "busy": "生成中です。しばらくしてから再度ご確認ください。",
+      "temporary": "この画面を離れると結果を再表示できません。",
       "heading": "Generate デモ",
       "subtitle": "商品画像とお客様の画像をアップロードして、AIによる試着結果を作成します。",
       "product": {

@@ -162,6 +162,11 @@ class ShopQuotaAdjustmentSerializer(serializers.Serializer):
 
 class ShopProfileSerializer(serializers.ModelSerializer):
     owner = serializers.PrimaryKeyRelatedField(read_only=True)
+    generations_remaining = serializers.SerializerMethodField()
+
+    def get_generations_remaining(self, obj):
+        return self.context['request'].user.generations_remaining
+
     tier_display = serializers.SerializerMethodField()
     monthly_quota = serializers.IntegerField(read_only=True)
     count = serializers.IntegerField(read_only=True)
@@ -179,6 +184,7 @@ class ShopProfileSerializer(serializers.ModelSerializer):
             'contact_phone',
             'tier',
             'tier_display',
+            'generations_remaining',
             'monthly_quota',
             'count',
             'plan_renews_at',

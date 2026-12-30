@@ -200,6 +200,10 @@
       "monthUsage": "This month {{used}}/{{quota}}"
     },
     "generate": {
+      "limit": "You can generate up to 3 images per account.",
+      "remaining": "Remaining generations: {{count}}",
+      "busy": "A generation is in progress. Please check again shortly.",
+      "temporary": "The result will disappear when you leave this page.",
       "heading": "Generate demo",
       "subtitle": "Upload a product image and a customer image to create an AI try-on result.",
       "product": {

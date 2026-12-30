@@ -153,6 +153,11 @@ const ShopDetail = () => {
         let message = t('shopDetail.generate.errors.fail')
         try {
           const err = await res.json()
+          if (err.code === 'generation_limit' || err.code === 'generation_busy') {
+            if (err.code === 'generation_busy') setGenError(t('shopDetail.generate.busy'))
+            setShop(current => ({ ...current, generations_remaining: err.generations_remaining }))
+            return
+          }
           message = err.error || Object.values(err)[0] || message
         } catch {
           // ignore
@@ -163,13 +168,14 @@ const ShopDetail = () => {
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       objectUrlRef.current = url
+      setShop(current => ({ ...current, generations_remaining: Math.max(0, current.generations_remaining - 1) }))
       setResultUrl(url)
-      setGenLoading(false)
 
       await fetchShopDetail(false)
       await fetchUsageHistory()
     } catch (err) {
       setGenError(err.message)
+    } finally {
       setGenLoading(false)
     }
   }
@@ -268,11 +274,15 @@ const ShopDetail = () => {
               type="button"
               className="generate-btn"
               onClick={handleGenerate}
-              disabled={genLoading || !personImage}
+              disabled={shop.generations_remaining === 0 || genLoading || !personImage}
             >
               {genLoading ? t('shopDetail.generate.cta.loading') : t('shopDetail.generate.cta.default')}
             </button>
 
+            <p className="auth-subtext" aria-live="polite">
+              {t('shopDetail.generate.limit')}<br />
+              <strong>{t('shopDetail.generate.remaining', { count: shop.generations_remaining })}</strong>
+            </p>
             {genError && <div className="inline-feedback">{genError}</div>}
 
             {genLoading && (
@@ -285,6 +295,7 @@ const ShopDetail = () => {
             {resultUrl && (
               <div className="demo-result">
                 <p className="demo-panel__title">{t('shopDetail.generate.result.title')}</p>
+                <p>{t('shopDetail.generate.temporary')}</p>
                 <img src={resultUrl} alt={t('shopDetail.generate.result.alt')} />
               </div>
             )}

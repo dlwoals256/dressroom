@@ -200,6 +200,10 @@
       "monthUsage": "이번 달 사용량 {{used}}/{{quota}}"
     },
     "generate": {
+      "limit": "이미지 생성은 계정당 최대 3회만 가능합니다.",
+      "remaining": "남은 생성 횟수: {{count}}회",
+      "busy": "이미 생성 중입니다. 잠시 후 다시 확인해 주세요.",
+      "temporary": "이 화면을 벗어나면 결과를 다시 볼 수 없습니다.",
       "heading": "Generate 데모",
       "subtitle": "제품 이미지와 고객 이미지를 업로드해 AI 기반 시착 결과를 만들어 보세요.",
       "product": {
