@@ -4,6 +4,7 @@ from django.contrib.auth import authenticate
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .models import (
     CustomUser,
@@ -33,7 +34,7 @@ class UserRequestSerializer(serializers.Serializer):
         return value
 
 class UserRegisterationSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.EmailField(validators=[UniqueValidator(queryset=CustomUser.objects.all())])
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
     full_name = serializers.CharField(required=True, allow_blank=False)
     phone = serializers.CharField(required=False, allow_blank=True)

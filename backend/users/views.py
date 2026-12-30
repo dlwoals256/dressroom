@@ -200,7 +200,7 @@ class ShopProfileViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
     @action(detail=True, methods=['post'])
-    def adjust_quota(self, request: Request, pk=None):
+    def adjust_quota(self, request: Request, shop_id=None):
         shop = self.get_object()
         self._ensure_manage_permission(shop, request.user)
         serializer = ShopQuotaAdjustmentSerializer(data=request.data)

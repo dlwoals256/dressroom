@@ -29,7 +29,7 @@ const PageLayout = ({ children }) => {
     const next = e.target.value
     i18n.changeLanguage(next)
     // 언어 감지 플러그인을 안 쓰는 경우를 대비해 저장
-    try { localStorage.setItem('i18nextLng', next) } catch (_) {}
+    try { localStorage.setItem('i18nextLng', next) } catch { /* Storage may be unavailable in private browsing. */ }
   }
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import PageLayout from '../components/PageLayout.jsx'
 import { API_BASE } from '../config.js'
@@ -25,7 +25,7 @@ const ShopDetail = () => {
   const access = localStorage.getItem('access')
   const customerId = localStorage.getItem('userEmail') || 'demo-customer'
 
-  const authHeaders = access ? { Authorization: `Bearer ${access}` } : {}
+  const authHeaders = useMemo(() => access ? { Authorization: `Bearer ${access}` } : {}, [access])
 
   useEffect(() => {
     return () => {
@@ -66,7 +66,7 @@ const ShopDetail = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [access, shopId])
 
-  const fetchUsageHistory = async () => {
+  const fetchUsageHistory = useCallback(async () => {
     if (!access) return
     setUsageLoading(true)
     setUsageError('')
@@ -82,13 +82,19 @@ const ShopDetail = () => {
     } finally {
       setUsageLoading(false)
     }
-  }
+  }, [access, shopId, authHeaders, t])
 
   useEffect(() => {
     if (shop) {
       fetchUsageHistory()
     }
-  }, [shop, shopId, access])
+  }, [shop, fetchUsageHistory])
+
+  useEffect(() => {
+    return () => {
+      if (personPreview) URL.revokeObjectURL(personPreview)
+    }
+  }, [personPreview])
 
   const handlePersonChange = (e) => {
     const file = e.target.files?.[0]
@@ -148,7 +154,7 @@ const ShopDetail = () => {
         try {
           const err = await res.json()
           message = err.error || Object.values(err)[0] || message
-        } catch (parseErr) {
+        } catch {
           // ignore
         }
         throw new Error(message)

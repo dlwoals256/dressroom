@@ -25,3 +25,4 @@ dist-ssr
 
 # Example assets
 public/dev/*
+!public/dev/jacket.png

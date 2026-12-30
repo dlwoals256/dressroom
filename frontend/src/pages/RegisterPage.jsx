@@ -8,6 +8,16 @@ import { useTranslation } from 'react-i18next'
 const RegisterPage = () => {
   const { t } = useTranslation()
 
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [acceptTerms, setAcceptTerms] = useState(false)
+  const [showTerms, setShowTerms] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+
   if (IS_DEMO) {
     return (
       <PageLayout>
@@ -24,15 +34,6 @@ const RegisterPage = () => {
     )
   }
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [fullName, setFullName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [acceptTerms, setAcceptTerms] = useState(false)
-  const [showTerms, setShowTerms] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
