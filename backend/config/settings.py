@@ -20,9 +20,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Environment variable settings. Do not let it be exposed in production!
 env = environ.Env(DEBUG=(bool, False))
-environ.Env.read_env(os.path.join(BASE_DIR.parent, '.env'))
+# Backend settings take precedence over the legacy root .env.
+environ.Env.read_env(BASE_DIR / '.env')
+environ.Env.read_env(BASE_DIR.parent / '.env')
 
-os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = os.path.join(BASE_DIR.parent, 'client_secret.json')
+AI_ENABLED = env.bool('AI_ENABLED', default=True)
+REGISTRATION_ENABLED = env.bool('REGISTRATION_ENABLED', default=False)
 
 
 # Quick-start development settings - unsuitable for production
@@ -40,8 +43,8 @@ ALLOWED_HOSTS = ['*']
 
 CSRF_TRUSTED_ORIGINS = [env('CSRF_ORIGIN')]
 
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 # Application definition
 

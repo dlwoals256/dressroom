@@ -1,3 +1,4 @@
+from django.conf import settings
 import sys
 import traceback
 import time
@@ -35,6 +36,9 @@ class GenerateRequestView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request: Request):
+        if not settings.AI_ENABLED:
+            return Response({'error': 'AI generation is disabled in this environment.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
         serializer = UserRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(

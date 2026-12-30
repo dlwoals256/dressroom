@@ -28,7 +28,15 @@ class GeminiAPIResponseError(Exception):
 
 class _GeminiAPIService:
     def __init__(self):
-        self.client = genai.Client(api_key=GEMINI_KEY)
+        self._client = None
+
+    @property
+    def client(self):
+        if not settings.AI_ENABLED:
+            raise RuntimeError('AI generation is disabled.')
+        if self._client is None:
+            self._client = genai.Client(api_key=GEMINI_KEY)
+        return self._client
 
     # ---------- helpers ----------
     def _normalize_exif(self, img: Image.Image) -> Image.Image:

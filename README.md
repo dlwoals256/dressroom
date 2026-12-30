@@ -42,42 +42,57 @@ dressroom/
 
 # Try out your Dressroom!
 
-## Get a Vertex API key for using Gemini features
+## Local development
 
-1. Visit [Google AI Studio](https://aistudio.google.com/app/) and log in.
-2. Open the dropdown "Dashboard" and "API Keys"
-3. Click the upper right "Create an API Key" and follow the instructions to finish.
-4. Click your key and copy the API Key.
-5. Paste to "dressroom/.env" as `GEMINI_KEY=[YOUR-KEY]`
+### PostgreSQL and Django with Docker Compose
 
-## Install DBMS(PostgreSQL), libraries, and frameworks
-
-- You need:
-    - Python, PostgreSQL, Django to run backends.
-    - React.js + Vite, Firebase to run frontends.
-
-## Build on local
-
-### 1. Backend (Django)
+From the repository root, start Docker Desktop and run
 
 ```bash
-cd path/to/dressroom
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# 마이그레이션 및 서버 실행
-python manage.py migrate
-python manage.py runserver
+cp -n backend/.env.example backend/.env
+docker compose up -d --build
+docker compose logs -f api
 ```
 
-### 2. Frontend (React)
+Stop any previous Django server on port 8000 first. Compose starts PostgreSQL 17
+on 127.0.0.1:5432, waits for readiness, migrates the database, and runs Django
+on http://127.0.0.1:8000. Start React separately below. Rebuild after backend edits.
+The local credentials and debug settings are for development only.
+
+Compose overrides DATABASE_URL with the internal db hostname. Existing SQLite
+data stays separate. Register a new account for a fresh database.
+Run `docker compose exec api python manage.py test users` to test.
+Use `docker compose down` to stop both services and retain the named database volume.
+Adding `-v` deletes the volume and its data.
+
+### Alternative: Django on the host
+
+Use Python 3.12. For PostgreSQL, run `docker compose up -d --wait db`
+and use the 127.0.0.1 DATABASE_URL from backend/.env.example in backend/.env.
+For SQLite, set DATABASE_URL=sqlite:///db.sqlite3 and run from the repository root.
 
 ```bash
-cd frontend-react
-npm install
-npm run dev
+cp -n backend/.env.example backend/.env
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python backend/manage.py migrate
+.venv/bin/python backend/manage.py runserver 127.0.0.1:8000
 ```
+
+The example enables registration and disables AI. With AI_ENABLED=False,
+generation returns HTTP 503 before consuming quota.
+
+### React
+
+```bash
+cp -n frontend/.env.example frontend/.env
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open http://127.0.0.1:5173/register to create a test account.
+Set VITE_API_BASE_URL and VITE_DEMO_MODE for production before building.
 
 ### 3. Firebase Hosting
 

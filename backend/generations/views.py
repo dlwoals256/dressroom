@@ -1,3 +1,4 @@
+from django.conf import settings
 import time
 
 from rest_framework.views import APIView
@@ -15,6 +16,9 @@ from users.loggers import log_service, log_service_err
 
 class GenerateImageView(APIView):
     def post(self, request):
+        if not settings.AI_ENABLED:
+            return Response({'error': 'AI generation is disabled in this environment.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
         serializer = GenerationSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(

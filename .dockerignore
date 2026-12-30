@@ -1,0 +1,11 @@
+**/.env
+**/*.sqlite3
+**/__pycache__
+.local
+.venv
+frontend/node_modules
+.git
+**/.env.*
+backend/staticfiles/
+backend/media/
+**/client_secret.json

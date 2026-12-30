@@ -11,3 +11,7 @@ cloud-sql-proxy
 .DS_Store
 .firebaserc
 .firebase
+# Local runtime and development data
+.local/
+*.sqlite3
+backend/staticfiles/
